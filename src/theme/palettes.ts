@@ -1,0 +1,138 @@
+// Three hand-tuned palettes, each with a light and a dark variant.
+// Every screen reads colours from here through useTheme(), never hard-coded.
+
+const status = {
+  light: { success: '#15803D', warning: '#B45309', danger: '#B91C1C', info: '#1D4ED8' },
+  dark: { success: '#4ADE80', warning: '#FBBF24', danger: '#F87171', info: '#93C5FD' },
+};
+
+export const PALETTES = {
+  monochrome: {
+    label: 'Monochrome',
+    blurb: 'Pure black & white. Quiet and sharp.',
+    light: {
+      bg: '#FFFFFF',
+      surface: '#F4F4F5',
+      card: '#FFFFFF',
+      elevated: '#FAFAFA',
+      text: '#0A0A0A',
+      textSoft: '#3F3F46',
+      muted: '#71717A',
+      border: '#E4E4E7',
+      primary: '#0A0A0A',
+      onPrimary: '#FFFFFF',
+      accent: '#0A0A0A',
+      accentSoft: '#F4F4F5',
+      overlay: 'rgba(0,0,0,0.45)',
+      imageBg: '#F4F4F5',
+      ...status.light,
+    },
+    dark: {
+      bg: '#000000',
+      surface: '#111111',
+      card: '#0C0C0C',
+      elevated: '#161616',
+      text: '#FAFAFA',
+      textSoft: '#D4D4D8',
+      muted: '#8A8A93',
+      border: '#232326',
+      primary: '#FAFAFA',
+      onPrimary: '#0A0A0A',
+      accent: '#FAFAFA',
+      accentSoft: '#1A1A1A',
+      overlay: 'rgba(0,0,0,0.65)',
+      imageBg: '#141414',
+      ...status.dark,
+    },
+  },
+  slate: {
+    label: 'Satin Slate',
+    blurb: 'Cool blue-grey with a soft satin finish.',
+    light: {
+      bg: '#F6F8FB',
+      surface: '#EBEFF5',
+      card: '#FFFFFF',
+      elevated: '#FFFFFF',
+      text: '#0F172A',
+      textSoft: '#334155',
+      muted: '#64748B',
+      border: '#DCE3EC',
+      primary: '#334155',
+      onPrimary: '#F8FAFC',
+      accent: '#4F6D8F',
+      accentSoft: '#E3EAF3',
+      overlay: 'rgba(15,23,42,0.45)',
+      imageBg: '#EEF2F7',
+      ...status.light,
+    },
+    dark: {
+      bg: '#0B1120',
+      surface: '#131C2E',
+      card: '#111A2B',
+      elevated: '#1A2438',
+      text: '#E7ECF3',
+      textSoft: '#C3CCD9',
+      muted: '#8391A7',
+      border: '#223049',
+      primary: '#C9D5E5',
+      onPrimary: '#0B1120',
+      accent: '#93AED0',
+      accentSoft: '#1A2740',
+      overlay: 'rgba(2,6,23,0.7)',
+      imageBg: '#162033',
+      ...status.dark,
+    },
+  },
+  sandstone: {
+    label: 'Sandstone',
+    blurb: 'Warm paper tones with a clay accent.',
+    light: {
+      bg: '#FAF7F2',
+      surface: '#F1ECE4',
+      card: '#FFFFFF',
+      elevated: '#FFFDF9',
+      text: '#1C1917',
+      textSoft: '#44403C',
+      muted: '#78716C',
+      border: '#E7E0D6',
+      primary: '#1C1917',
+      onPrimary: '#FAF7F2',
+      accent: '#B4532A',
+      accentSoft: '#F6E7DC',
+      overlay: 'rgba(28,25,23,0.45)',
+      imageBg: '#F3EEE7',
+      ...status.light,
+    },
+    dark: {
+      bg: '#121010',
+      surface: '#1C1917',
+      card: '#171413',
+      elevated: '#221E1C',
+      text: '#F5F1EB',
+      textSoft: '#D6D0C8',
+      muted: '#A39B92',
+      border: '#2E2926',
+      primary: '#F5F1EB',
+      onPrimary: '#121010',
+      accent: '#E08A5F',
+      accentSoft: '#2A201B',
+      overlay: 'rgba(0,0,0,0.65)',
+      imageBg: '#1F1B19',
+      ...status.dark,
+    },
+  },
+};
+
+export const PALETTE_KEYS = Object.keys(PALETTES);
+
+export const RADIUS = { sm: 8, md: 12, lg: 18, xl: 26, pill: 999 };
+export const SPACE = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 };
+
+// System font (Roboto on Android, SF on iOS) at these weights.
+export const WEIGHTS = {
+  regular: '400',
+  medium: '500',
+  semibold: '600',
+  bold: '700',
+  black: '800',
+} as const;

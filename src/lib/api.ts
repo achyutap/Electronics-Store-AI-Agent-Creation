@@ -24,6 +24,7 @@ import {
   serverTimestamp,
   Timestamp,
   increment,
+  deleteField,
 } from '@react-native-firebase/firestore';
 import { auth, db, createUserOnSecondaryApp } from './firebase';
 import { DEMO_PRODUCTS } from './catalog';
@@ -31,17 +32,21 @@ import { DEMO_PRODUCTS } from './catalog';
 /*
  Firestore layout
  ────────────────
- config/store                    { storeName, ownerUid, createdAt }
+ config/store                    { storeName, ownerUid, createdAt, aiForEmployees? }
  users/{uid}                     { name, email, phone, role: customer|employee|owner, active,
                                    position?, address{...}, createdAt, createdBy? }
  users/{uid}/cart/{productId}    { productId, name, brand, image, price, qty, addedAt }
  users/{uid}/wishlist/{pid}      { productId, addedAt }
  products/{id}                   { name, brand, category, price, mrp, stock, sold, images[],
-                                   description, specs{}, rating, reviewCount, featured, createdAt, updatedAt }
+                                   description, specs{}, rating, reviewCount, featured, createdAt, updatedAt,
+                                   costPrice?, lowStockThreshold? (staff-only, optional) }
  products/{id}/reviews/{uid}     { rating, text, userName, createdAt }
- orders/{id}                     { orderNo, userId, customer{name,email,phone}, items[], subtotal,
+ orders/{id}                     { orderNo, userId, customer{name,email,phone},
+                                   items[{productId,name,brand,category?,image,price,qty}], subtotal,
                                    shipping, tax, total, address{}, payment{method,status}, status,
                                    history[{status, at, by}], createdAt, updatedAt }
+ assistantChats/{chatId}         { uid, title, sessionId, createdAt, updatedAt, lastPrompt, lastAnswer, runCount }
+ assistantChats/{id}/turns/{runId} { prompt, answer, status, files[], steps[], createdAt }
 */
 
 export const ORDER_FLOW = ['placed', 'confirmed', 'packed', 'shipped', 'delivered'];
@@ -158,7 +163,7 @@ export const subscribeProduct = (id, cb, onErr) =>
   onSnapshot(doc(db, 'products', id), (d) => cb(d.exists() ? { id: d.id, ...d.data() } : null), onErr);
 
 export async function saveProduct(data, id) {
-  const clean = {
+  const clean: any = {
     name: data.name.trim(),
     brand: data.brand.trim(),
     category: data.category,
@@ -171,6 +176,13 @@ export async function saveProduct(data, id) {
     featured: !!data.featured,
     updatedAt: serverTimestamp(),
   };
+  // Optional staff-only fields (never shown to customers). Empty = not set.
+  const optional = { costPrice: data.costPrice, lowStockThreshold: data.lowStockThreshold };
+  Object.entries(optional).forEach(([k, v]) => {
+    const n = v === '' || v === undefined || v === null ? null : Number(v);
+    if (n !== null && Number.isFinite(n)) clean[k] = n;
+    else if (id) clean[k] = deleteField(); // cleared on edit
+  });
   if (id) {
     await updateDoc(doc(db, 'products', id), clean);
     return id;
@@ -301,6 +313,7 @@ export async function placeOrder({ user, profile, cartItems, address, paymentMet
         productId: snap.id,
         name: p.name,
         brand: p.brand,
+        category: p.category, // copied so analysis (e.g. revenue by category) needs no join
         image: p.images?.[0] || null,
         price: p.price,
         qty: ci.qty,

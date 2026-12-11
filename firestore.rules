@@ -111,5 +111,21 @@ service cloud.firestore {
 
       allow delete: if isOwner();
     }
+
+    // ───────── AI assistant chat history (staff only, each person sees only their own) ─────────
+    // assistantChats/{chatId}: { uid, title, sessionId, createdAt, updatedAt, lastPrompt, lastAnswer, runCount }
+    match /assistantChats/{chatId} {
+      function ownsChat() {
+        return get(/databases/$(database)/documents/assistantChats/$(chatId)).data.uid == uid();
+      }
+      allow read, delete: if isStaff() && resource.data.uid == uid();
+      allow create: if isStaff() && request.resource.data.uid == uid();
+      allow update: if isStaff() && resource.data.uid == uid() && request.resource.data.uid == uid();
+
+      // assistantChats/{chatId}/turns/{runId}: { prompt, answer, status, files[], steps[], createdAt }
+      match /turns/{runId} {
+        allow read, write: if isStaff() && ownsChat();
+      }
+    }
   }
 }

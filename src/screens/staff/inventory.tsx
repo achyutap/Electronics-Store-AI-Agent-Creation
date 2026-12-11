@@ -8,7 +8,7 @@ import { useStore } from '../../context/StoreContext';
 import { useToast } from '../../context/ToastContext';
 import { adjustStock } from '../../lib/api';
 import { categoryLabel } from '../../lib/catalog';
-import { money } from '../../lib/format';
+import { isLowStock, lowStockLimit, money } from '../../lib/format';
 import { Divider, EmptyState, IconButton, Loader, PageTitle, Screen, Segmented, Txt, tap } from '../../components/ui';
 import { RADIUS } from '../../theme/palettes';
 
@@ -22,7 +22,7 @@ export default function Inventory() {
   const list = useMemo(() => {
     const term = q.trim().toLowerCase();
     return products
-      .filter((p) => (view === 'low' ? p.stock > 0 && p.stock <= 5 : view === 'out' ? p.stock <= 0 : true))
+      .filter((p) => (view === 'low' ? isLowStock(p) : view === 'out' ? p.stock <= 0 : true))
       .filter((p) => !term || `${p.name} ${p.brand} ${p.category}`.toLowerCase().includes(term))
       .sort((a, b) => a.name.localeCompare(b.name));
   }, [products, q, view]);
@@ -64,7 +64,7 @@ export default function Inventory() {
           onChange={setView}
           options={[
             { key: 'all', label: 'All' },
-            { key: 'low', label: `Low (${products.filter((p) => p.stock > 0 && p.stock <= 5).length})` },
+            { key: 'low', label: `Low (${products.filter(isLowStock).length})` },
             { key: 'out', label: `Out (${products.filter((p) => p.stock <= 0).length})` },
           ]}
         />
@@ -88,7 +88,7 @@ export default function Inventory() {
                 <Txt variant="caption" muted numberOfLines={1}>
                   {p.brand} · {categoryLabel(p.category)} · {money(p.price)}
                 </Txt>
-                <Txt variant="caption" weight="semibold" color={p.stock <= 0 ? c.danger : p.stock <= 5 ? c.warning : c.success} style={{ marginTop: 2 }}>
+                <Txt variant="caption" weight="semibold" color={p.stock <= 0 ? c.danger : p.stock <= lowStockLimit(p) ? c.warning : c.success} style={{ marginTop: 2 }}>
                   {p.stock <= 0 ? 'Out of stock' : `${p.stock} in stock`}
                   <Txt variant="caption" muted>
                     {'  ·  '}

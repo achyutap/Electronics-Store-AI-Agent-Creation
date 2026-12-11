@@ -9,7 +9,7 @@ import { useStore } from '../../context/StoreContext';
 import { useStaffData } from '../../context/StaffData';
 import { useToast } from '../../context/ToastContext';
 import { countCustomers, seedCatalog } from '../../lib/api';
-import { money, toDate } from '../../lib/format';
+import { lowStockLimit, money, toDate } from '../../lib/format';
 import BarChart from '../../components/BarChart';
 import OrderCard from '../../components/OrderCard';
 import { Button, Card, IconButton, Loader, Screen, SectionHeader, Txt } from '../../components/ui';
@@ -73,7 +73,7 @@ export default function Dashboard() {
     };
   }, [orders]);
 
-  const lowStock = useMemo(() => products.filter((p) => p.stock <= 5).sort((a, b) => a.stock - b.stock), [products]);
+  const lowStock = useMemo(() => products.filter((p) => p.stock <= lowStockLimit(p)).sort((a, b) => a.stock - b.stock), [products]);
   const topSellers = useMemo(() => {
     if (!stats) return [];
     return products
@@ -139,7 +139,7 @@ export default function Dashboard() {
               <Tile label="New orders" value={String(stats.pending.length)} sub="awaiting confirmation" icon="inbox" onPress={() => router.push('/staff/orders')} />
               <Tile label="In progress" value={String(stats.inProgress)} sub="confirmed → shipped" icon="truck" onPress={() => router.push('/staff/orders')} />
               <Tile label="Today" value={String(stats.todayCount)} sub="orders placed" icon="calendar" />
-              <Tile label="Low stock" value={String(lowStock.length)} sub="≤ 5 units left" icon="alert-triangle" onPress={() => router.push('/staff/inventory')} />
+              <Tile label="Low stock" value={String(lowStock.length)} sub="at or below reorder level" icon="alert-triangle" onPress={() => router.push('/staff/inventory')} />
             </>
           )}
         </View>

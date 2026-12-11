@@ -75,3 +75,8 @@ export function authErrorMessage(err) {
   };
   return map[code] || err?.message?.replace('Firebase: ', '') || 'Something went wrong.';
 }
+
+/** Reorder level of a product: its optional `lowStockThreshold`, default 5 units. */
+export const lowStockLimit = (p) => (typeof p?.lowStockThreshold === 'number' ? p.lowStockThreshold : 5);
+/** In stock but at or below its reorder level. */
+export const isLowStock = (p) => p.stock > 0 && p.stock <= lowStockLimit(p);

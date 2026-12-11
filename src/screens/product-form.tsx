@@ -35,6 +35,8 @@ function ProductForm({ id, existing, role }: any) {
     price: existing ? String(existing.price) : '',
     mrp: existing ? String(existing.mrp || '') : '',
     stock: existing ? String(existing.stock) : '10',
+    costPrice: existing?.costPrice != null ? String(existing.costPrice) : '',
+    lowStockThreshold: existing?.lowStockThreshold != null ? String(existing.lowStockThreshold) : '',
     description: existing?.description || '',
     featured: !!existing?.featured,
     images: existing?.images?.length ? [...existing.images] : [''],
@@ -56,6 +58,8 @@ function ProductForm({ id, existing, role }: any) {
     if (!price || price <= 0) e.price = 'Enter a price';
     if (mrp < price) e.mrp = 'MRP must be ≥ price';
     if (!/^\d+$/.test(form.stock.trim())) e.stock = 'Whole number';
+    if (form.costPrice.trim() && !(Number(form.costPrice) > 0)) e.costPrice = 'Enter a positive amount';
+    if (form.lowStockThreshold.trim() && !/^\d+$/.test(form.lowStockThreshold.trim())) e.lowStockThreshold = 'Whole number';
     const imgs = form.images.map((u) => u.trim()).filter(Boolean);
     if (!imgs.length) e.images = 'Add at least one image URL';
     else if (imgs.some((u) => !/^https?:\/\//.test(u))) e.images = 'Image links must start with http(s)://';
@@ -66,7 +70,10 @@ function ProductForm({ id, existing, role }: any) {
     setBusy(true);
     try {
       const specs = Object.fromEntries(form.specs.filter((s) => s.k.trim() && s.v.trim()).map((s) => [s.k.trim(), s.v.trim()]));
-      const newId = await saveProduct({ ...form, price, mrp, images: imgs, specs }, id);
+      const newId = await saveProduct(
+        { ...form, price, mrp, images: imgs, specs, costPrice: form.costPrice.trim(), lowStockThreshold: form.lowStockThreshold.trim() },
+        id
+      );
       toast(id ? 'Product updated' : 'Product added');
       if (id) router.back();
       else router.replace(`/product/${newId}`);
@@ -113,7 +120,28 @@ function ProductForm({ id, existing, role }: any) {
             <Input label="Selling price (₹)" keyboardType="number-pad" value={form.price} onChangeText={set('price')} error={errors.price} style={{ flex: 1 }} />
             <Input label="MRP (₹)" keyboardType="number-pad" value={form.mrp} onChangeText={set('mrp')} error={errors.mrp} hint={off ? `${off}% off` : ' '} style={{ flex: 1 }} />
           </View>
-          <Input label="Units in stock" keyboardType="number-pad" value={form.stock} onChangeText={set('stock')} error={errors.stock} />
+          <View style={{ flexDirection: 'row', gap: 12 }}>
+            <Input label="Units in stock" keyboardType="number-pad" value={form.stock} onChangeText={set('stock')} error={errors.stock} style={{ flex: 1 }} />
+            <Input
+              label="Reorder at (units)"
+              keyboardType="number-pad"
+              value={form.lowStockThreshold}
+              onChangeText={set('lowStockThreshold')}
+              error={errors.lowStockThreshold}
+              placeholder="5"
+              hint="Low-stock alert level"
+              style={{ flex: 1 }}
+            />
+          </View>
+          <Input
+            label="Cost price (₹, optional)"
+            keyboardType="number-pad"
+            value={form.costPrice}
+            onChangeText={set('costPrice')}
+            error={errors.costPrice}
+            placeholder="What the store pays"
+            hint={Number(form.costPrice) > 0 && Number(form.price) > 0 ? `Margin ${Math.round((1 - Number(form.costPrice) / Number(form.price)) * 100)}% · staff only` : 'Staff only, never shown to customers'}
+          />
           <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 18 }}>
             <View style={{ flex: 1 }}>
               <Txt weight="medium">Featured on home</Txt>

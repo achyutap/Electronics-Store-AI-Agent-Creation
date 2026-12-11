@@ -118,13 +118,20 @@ service cloud.firestore {
       function ownsChat() {
         return get(/databases/$(database)/documents/assistantChats/$(chatId)).data.uid == uid();
       }
+      // getAfter: the first turn is written in the same batch that creates the chat,
+      // so get() (state before the batch) would not see the chat yet.
+      function ownsChatAfter() {
+        return getAfter(/databases/$(database)/documents/assistantChats/$(chatId)).data.uid == uid();
+      }
       allow read, delete: if isStaff() && resource.data.uid == uid();
       allow create: if isStaff() && request.resource.data.uid == uid();
       allow update: if isStaff() && resource.data.uid == uid() && request.resource.data.uid == uid();
 
       // assistantChats/{chatId}/turns/{runId}: { prompt, answer, status, files[], steps[], createdAt }
       match /turns/{runId} {
-        allow read, write: if isStaff() && ownsChat();
+        allow read: if isStaff() && ownsChat();
+        allow create, update: if isStaff() && ownsChatAfter();
+        allow delete: if isStaff() && ownsChat();
       }
     }
   }

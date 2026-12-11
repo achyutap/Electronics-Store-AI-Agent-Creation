@@ -233,7 +233,7 @@ export function IconButton({ icon, onPress, size = 40, badge, filled, color, sty
 }
 
 export const Input = forwardRef(function InputField(
-  { label, error, icon, secure, hint, style, multiline, right, ...rest }: any,
+  { label, error, icon, secure, hint, style, multiline, right, minHeight, ...rest }: any,
   ref: any
 ) {
   const { c } = useTheme();
@@ -250,7 +250,7 @@ export const Input = forwardRef(function InputField(
         style={{
           flexDirection: 'row',
           alignItems: multiline ? 'flex-start' : 'center',
-          minHeight: multiline ? 96 : 52,
+          minHeight: minHeight ?? (multiline ? 96 : 52),
           borderRadius: RADIUS.md,
           borderWidth: 1,
           borderColor: error ? c.danger : focused ? c.text : c.border,

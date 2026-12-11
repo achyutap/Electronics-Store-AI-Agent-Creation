@@ -22,6 +22,7 @@ const SCREENS: Record<string, string> = {
   '/appearance': 'Appearance',
   '/product-form': 'ProductForm',
   '/new-employee': 'NewEmployee',
+  '/assistant-history': 'AssistantHistory',
 };
 
 function resolve(href: Href): Target {

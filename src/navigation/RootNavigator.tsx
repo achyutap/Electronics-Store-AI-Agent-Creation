@@ -6,7 +6,7 @@ import { useAuth } from '../context/AuthContext';
 import { useStore } from '../context/StoreContext';
 import { useTheme } from '../context/ThemeContext';
 import { StaffDataContext } from '../context/StaffData';
-import { logout, subscribeAllOrders } from '../lib/api';
+import { logout, subscribeAllOrders, subscribeStoreConfig } from '../lib/api';
 import TabBar from '../components/TabBar';
 import AccountScreen from '../components/AccountScreen';
 import { Button, Loader, Txt } from '../components/ui';
@@ -23,6 +23,8 @@ import Dashboard from '../screens/staff/dashboard';
 import StaffOrders from '../screens/staff/orders';
 import Inventory from '../screens/staff/inventory';
 import Team from '../screens/staff/team';
+import Assistant from '../screens/staff/assistant';
+import AssistantHistory from '../screens/assistant-history';
 import ProductDetail from '../screens/product/ProductDetail';
 import OrderDetail from '../screens/order/OrderDetail';
 import Checkout from '../screens/checkout';
@@ -61,13 +63,18 @@ function StaffTabs() {
   const { c } = useTheme();
   const [orders, setOrders] = useState<any[] | null>(null);
 
+  const [storeConfig, setStoreConfig] = useState<any>(null);
+
   // One live orders subscription shared by every staff tab.
   useEffect(() => subscribeAllOrders(setOrders, () => setOrders([])), []);
+  // Store config decides whether employees may use the Assistant (owner always can).
+  useEffect(() => subscribeStoreConfig(setStoreConfig, () => setStoreConfig(null)), []);
+  const assistantEnabled = role === 'owner' || storeConfig?.aiForEmployees === true;
 
   const pending = orders ? orders.filter((o) => o.status === 'placed').length : 0;
 
   return (
-    <StaffDataContext.Provider value={{ orders }}>
+    <StaffDataContext.Provider value={{ orders, storeConfig, assistantEnabled }}>
       <Tabs.Navigator id={undefined} tabBar={renderTabBar} screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: c.bg } }}>
         <Tabs.Screen name="dashboard" component={Dashboard} options={{ title: 'Overview', tabBarIconName: 'grid' } as any} />
         <Tabs.Screen
@@ -76,6 +83,13 @@ function StaffTabs() {
           options={{ title: 'Orders', tabBarIconName: 'package', tabBarBadge: pending || undefined } as any}
         />
         <Tabs.Screen name="inventory" component={Inventory} options={{ title: 'Inventory', tabBarIconName: 'layers' } as any} />
+        {assistantEnabled && (
+          <Tabs.Screen
+            name="assistant"
+            component={Assistant}
+            options={{ title: 'Assistant', tabBarIconName: 'sparkles', tabBarHideOnKeyboard: true } as any}
+          />
+        )}
         {role === 'owner' && (
           <Tabs.Screen name="team" component={Team} options={{ title: 'Team', tabBarIconName: 'users' } as any} />
         )}
@@ -137,6 +151,7 @@ export default function RootNavigator() {
           <Stack.Screen name="StaffTabs" component={StaffTabs} />
           <Stack.Screen name="ProductForm" component={ProductForm} />
           {role === 'owner' && <Stack.Screen name="NewEmployee" component={NewEmployee} />}
+          <Stack.Screen name="AssistantHistory" component={AssistantHistory} />
         </>
       ) : (
         <>

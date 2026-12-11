@@ -86,6 +86,13 @@ export const login = (email, password) => signInWithEmailAndPassword(auth, email
 export const logout = () => signOut(auth);
 export const resetPassword = (email) => sendPasswordResetEmail(auth, email.trim());
 
+/** Live store config (includes aiForEmployees: may employees use the Assistant?). */
+export const subscribeStoreConfig = (cb, onErr?) =>
+  onSnapshot(doc(db, 'config', 'store'), (d) => cb(d.exists() ? d.data() : null), onErr);
+
+/** Owner only (enforced by the rules): let employees use the Assistant tab. */
+export const setAiForEmployees = (on: boolean) => updateDoc(doc(db, 'config', 'store'), { aiForEmployees: on });
+
 export async function getStoreConfig() {
   const snap = await getDoc(doc(db, 'config', 'store'));
   return snap.exists() ? snap.data() : null;

@@ -5,7 +5,7 @@ import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
 import { useStaffData } from '../../context/StaffData';
 import { useToast } from '../../context/ToastContext';
-import { setEmployeeActive, subscribeEmployees } from '../../lib/api';
+import { setAiForEmployees, setEmployeeActive, subscribeEmployees } from '../../lib/api';
 import { dateShort } from '../../lib/format';
 import { confirm } from '../../components/AccountScreen';
 import { Avatar, Button, Card, EmptyState, Loader, PageTitle, Screen, Tag, Txt } from '../../components/ui';
@@ -13,7 +13,7 @@ import { Avatar, Button, Card, EmptyState, Loader, PageTitle, Screen, Tag, Txt }
 export default function Team() {
   const { c } = useTheme();
   const { profile, role, initializing } = useAuth();
-  const { orders } = useStaffData();
+  const { orders, storeConfig } = useStaffData();
   const toast = useToast();
   const [team, setTeam] = useState(null);
 
@@ -44,6 +44,15 @@ export default function Team() {
   };
 
   const active = team.filter((t) => t.active).length;
+  const aiOn = storeConfig?.aiForEmployees === true;
+  const toggleAi = async (on: boolean) => {
+    try {
+      await setAiForEmployees(on);
+      toast(on ? 'Employees can now use the Assistant' : 'The Assistant is now owner-only', 'info');
+    } catch (e) {
+      toast(e.message, 'error');
+    }
+  };
 
   return (
     <Screen>
@@ -65,6 +74,21 @@ export default function Team() {
                   </Txt>
                 </View>
                 <Tag label="Owner" tone="accent" />
+              </Card>
+              <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                <View style={{ flex: 1 }}>
+                  <Txt weight="semibold">Let employees use the Assistant</Txt>
+                  <Txt variant="caption" muted style={{ marginTop: 2 }}>
+                    {aiOn ? 'Employees see the Assistant tab (read-only data, emails need approval).' : 'Only you see the Assistant tab.'}
+                  </Txt>
+                </View>
+                <Switch
+                  value={aiOn}
+                  onValueChange={toggleAi}
+                  trackColor={{ true: c.text, false: c.border }}
+                  thumbColor={c.card}
+                  ios_backgroundColor={c.border}
+                />
               </Card>
               {team.length > 0 && (
                 <Txt variant="overline" muted style={{ marginTop: 10 }}>

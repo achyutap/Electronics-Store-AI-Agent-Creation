@@ -23,7 +23,7 @@ export default function Dashboard() {
   const { c, isDark, toggleDark } = useTheme();
   const { profile, role } = useAuth();
   const { products, productsLoading } = useStore();
-  const { orders } = useStaffData();
+  const { orders, assistantEnabled } = useStaffData();
   const toast = useToast();
   const isOwner = role === 'owner';
   const [customers, setCustomers] = useState(null);
@@ -85,6 +85,13 @@ export default function Dashboard() {
 
   if (!stats || productsLoading) return <Loader />;
 
+  // A suggestion that fits the current state of the store.
+  const askPrompt = lowStock.length > 0
+    ? 'Which products need reordering?'
+    : stats.pending.length > 0
+      ? 'How many orders are waiting to be packed?'
+      : 'Revenue by category, last 30 days, as a chart';
+
   async function seed() {
     setSeeding(true);
     try {
@@ -143,6 +150,25 @@ export default function Dashboard() {
             </>
           )}
         </View>
+
+        {/* Ask the Assistant (only when this user may use it) */}
+        {assistantEnabled && products.length > 0 && (
+          <Card
+            onPress={() => router.push({ pathname: '/staff/assistant', params: { prompt: askPrompt, nonce: String(Date.now()) } })}
+            style={{ marginHorizontal: 20, marginBottom: 14, flexDirection: 'row', alignItems: 'center', gap: 12 }}
+          >
+            <View style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: c.accentSoft, alignItems: 'center', justifyContent: 'center' }}>
+              <Feather name="sparkles" size={18} color={c.text} />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Txt weight="semibold">Ask the Assistant</Txt>
+              <Txt variant="caption" muted numberOfLines={1} style={{ marginTop: 2 }}>
+                “{askPrompt}”
+              </Txt>
+            </View>
+            <Feather name="chevron-right" size={18} color={c.muted} />
+          </Card>
+        )}
 
         {/* Chart */}
         <Card style={{ marginHorizontal: 20, marginTop: 6 }}>

@@ -1,4 +1,5 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { Keyboard, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Feather } from './Icon';
 import { useTheme } from '../context/ThemeContext';
@@ -12,6 +13,17 @@ export default function TabBar({ state, descriptors, navigation }: any) {
   const { c } = useTheme();
   const insets = useSafeAreaInsets();
   const routes = state.routes.filter((r) => descriptors[r.key].options.href !== null);
+  const [keyboard, setKeyboard] = useState(false);
+  useEffect(() => {
+    const show = Keyboard.addListener('keyboardDidShow', () => setKeyboard(true));
+    const hide = Keyboard.addListener('keyboardDidHide', () => setKeyboard(false));
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
+  // Opt-in per tab (options.tabBarHideOnKeyboard), so chat-style screens get the full height.
+  if (keyboard && descriptors[state.routes[state.index].key].options.tabBarHideOnKeyboard) return null;
 
   return (
     <View

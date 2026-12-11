@@ -19,8 +19,8 @@ environment variables. `agent_data/` (the engine's database and session files) i
 
 1. **AI keys** (free tiers work for testing; use fake data with free tiers):
    ```powershell
-   setx GEMINI_API_KEY "…"     # primary model   (https://aistudio.google.com)
-   setx GROQ_API_KEY "…"       # fallback model  (https://console.groq.com)
+   setx GEMINI_API_KEY "…"     # primary model gemini-3.5-flash      (https://aistudio.google.com)
+   setx GROQ_API_KEY "…"       # fallback model openai/gpt-oss-120b  (https://console.groq.com)
    ```
 2. **Read-only service account for the engine**: Google Cloud console → IAM & Admin → Service
    accounts → *Create* → role **Cloud Datastore Viewer** → Keys → *Add key* → JSON. Save it

@@ -10,7 +10,8 @@
     "start": "react-native start",
     "test": "jest",
     "seed:test": "node scripts/seed-test-data.mjs",
-    "seed:clear": "node scripts/seed-test-data.mjs --clear"
+    "seed:clear": "node scripts/seed-test-data.mjs --clear",
+    "postinstall": "node scripts/ensure-agent-config.mjs"
   },
   "dependencies": {
     "@react-native-async-storage/async-storage": "^2.2.0",

@@ -5,10 +5,13 @@
 name: volt-store
 
 # Fallback chain, tried top to bottom (rate limits / outages move to the next model).
+# The originally planned gemini-2.5-flash ("no longer available to new users") and
+# groq/llama-3.3-70b-versatile (removed from Groq) no longer work with these keys (Dec 2026),
+# so their current successors are used. Check the providers' model lists if a model disappears.
 models:
-  - model: gemini/gemini-2.5-flash
+  - model: gemini/gemini-3.5-flash
     api_key_env: GEMINI_API_KEY
-  - model: groq/llama-3.3-70b-versatile
+  - model: groq/openai/gpt-oss-120b
     api_key_env: GROQ_API_KEY
 
 data_dir: ./agent_data            # SQLite + session workspaces (gitignored)

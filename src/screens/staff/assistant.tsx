@@ -9,7 +9,17 @@ import { router, useLocalSearchParams } from '../../navigation/router';
 import { Chip, IconButton, Input, PageTitle, Screen, Txt, tap } from '../../components/ui';
 import { RADIUS } from '../../theme/palettes';
 import TurnView, { TurnData } from '../../components/assistant/TurnView';
-import { AgentError, Health, errorMessage, getRun, health as checkHealth, sessionExists, sessionIdFor } from '../../lib/agent';
+import {
+  AgentError,
+  Health,
+  errorMessage,
+  getEngineUrl,
+  getRun,
+  health as checkHealth,
+  sessionExists,
+  sessionIdFor,
+  setEngineUrl,
+} from '../../lib/agent';
 import { RunState, isActive, useAgentRun } from '../../hooks/useAgentRun';
 import { loadTurns, newChatIds, recordRunFinished, recordRunStarted } from '../../lib/assistantChats';
 
@@ -51,6 +61,7 @@ export default function Assistant() {
 
   const [health, setHealth] = useState<Health | null>(null);
   const [checking, setChecking] = useState(false);
+  const [urlDraft, setUrlDraft] = useState<string | null>(null); // non-null = editing the engine address
   const [chat, setChat] = useState<ChatRef>(() => ({ ...newChatIds(uid), saved: false }));
   const [turns, setTurns] = useState<TurnData[]>([]);
   const [loadingChat, setLoadingChat] = useState(false);
@@ -92,6 +103,17 @@ export default function Assistant() {
     setChecking(false);
     return h;
   }, []);
+
+  const saveUrl = async () => {
+    try {
+      const url = await setEngineUrl(urlDraft || '');
+      setUrlDraft(null);
+      const h = await refreshHealth();
+      toast(h.online ? `Connected to ${url}` : `Saved ${url}, but the engine doesn't answer there yet.`, h.online ? 'success' : 'info');
+    } catch (e) {
+      toast(errorMessage(e), 'error');
+    }
+  };
   useFocusEffect(
     useCallback(() => {
       refreshHealth();
@@ -229,9 +251,19 @@ export default function Assistant() {
       />
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 20, paddingBottom: 10 }}>
         <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: !health ? c.muted : offline ? c.danger : health.sandbox ? c.success : c.warning }} />
-        <Txt variant="caption" muted numberOfLines={2} style={{ flex: 1 }}>
-          {!health ? 'Checking the engine…' : health.message}
-        </Txt>
+        {/* Long-press the status to change the engine address at any time. */}
+        <Pressable style={{ flex: 1 }} onLongPress={() => setUrlDraft(getEngineUrl())} delayLongPress={600}>
+          <Txt variant="caption" muted numberOfLines={3}>
+            {!health ? 'Checking the engine…' : health.message}
+          </Txt>
+        </Pressable>
+        {offline && urlDraft === null && (
+          <Pressable onPress={() => { tap(); setUrlDraft(getEngineUrl()); }} hitSlop={8} style={[styles.retry, { borderColor: c.border }]}>
+            <Txt variant="caption" weight="semibold">
+              Address
+            </Txt>
+          </Pressable>
+        )}
         {offline && (
           <Pressable onPress={() => { tap(); refreshHealth(); }} hitSlop={8} style={[styles.retry, { borderColor: c.border }]}>
             <Txt variant="caption" weight="semibold">
@@ -240,6 +272,25 @@ export default function Assistant() {
           </Pressable>
         )}
       </View>
+      {urlDraft !== null && (
+        <View style={{ paddingHorizontal: 20, paddingBottom: 10 }}>
+          <Input
+            label="Engine address (the PC's Wi-Fi IP; empty = default)"
+            value={urlDraft}
+            onChangeText={setUrlDraft}
+            placeholder="http://192.168.1.5:8000"
+            autoCapitalize="none"
+            autoCorrect={false}
+            keyboardType="url"
+            onSubmitEditing={saveUrl}
+            style={{ marginBottom: 8 }}
+          />
+          <View style={{ flexDirection: 'row', gap: 8, justifyContent: 'flex-end' }}>
+            <Chip label="Cancel" onPress={() => setUrlDraft(null)} />
+            <Chip label="Save" active onPress={saveUrl} />
+          </View>
+        </View>
+      )}
 
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         <ScrollView

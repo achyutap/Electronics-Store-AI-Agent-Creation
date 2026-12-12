@@ -8,9 +8,49 @@
  * Only authHeaders() below would have to change (e.g. `Authorization: Bearer <idToken>`).
  */
 import { AppState } from 'react-native';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AGENT_KEY, AGENT_URL } from '../config/agent.local';
 
-const BASE = AGENT_URL.replace(/\/+$/, '');
+// ───────────────────────── engine address ─────────────────────────
+// Default from agent.local.ts; staff can change it in the Assistant tab (e.g. when the PC gets a new
+// Wi-Fi address). The choice is saved on the phone.
+const URL_KEY = 'volt.agentUrl';
+const DEFAULT_URL = AGENT_URL.replace(/\/+$/, '');
+let BASE = DEFAULT_URL;
+let urlLoaded: Promise<void> | null = null;
+
+/** Loads the saved address once (later calls reuse the same promise). */
+export function loadEngineUrl(): Promise<void> {
+  urlLoaded ??= AsyncStorage.getItem(URL_KEY)
+    .then((v) => {
+      if (v) BASE = v;
+    })
+    .catch(() => {});
+  return urlLoaded;
+}
+
+export const getEngineUrl = () => BASE;
+
+/** "192.168.1.5" → "http://192.168.1.5:8000". Returns null if it isn't a usable address. */
+export function normalizeEngineUrl(input: string): string | null {
+  let u = input.trim().replace(/\/+$/, '');
+  if (!u) return null;
+  if (!/^https?:\/\//i.test(u)) u = 'http://' + u;
+  const m = u.match(/^(https?):\/\/([^/:?#\s]+)(:\d{1,5})?(\/[^\s?#]*)?$/i);
+  if (!m) return null;
+  const port = m[3] || (m[1].toLowerCase() === 'http' ? ':8000' : '');
+  return `${m[1].toLowerCase()}://${m[2]}${port}${m[4] || ''}`;
+}
+
+/** Saves a new engine address (empty = back to the default). Returns the address now in use. */
+export async function setEngineUrl(input: string): Promise<string> {
+  const url = input.trim() ? normalizeEngineUrl(input) : DEFAULT_URL;
+  if (!url) throw new AgentError('bad_request', 'Enter an address like 192.168.1.5 or http://192.168.1.5:8000');
+  BASE = url;
+  if (url === DEFAULT_URL) await AsyncStorage.removeItem(URL_KEY);
+  else await AsyncStorage.setItem(URL_KEY, url);
+  return url;
+}
 
 // ───────────────────────── types ─────────────────────────
 
@@ -62,7 +102,7 @@ export function authHeaders(): Record<string, string> {
   return { 'X-API-Key': AGENT_KEY };
 }
 
-const OFFLINE_MSG = 'Assistant offline: start the engine on the PC.';
+const offlineMsg = () => `Assistant offline: can't reach the engine at ${BASE}. Is the PC on the same Wi-Fi with the engine running?`;
 
 function friendly(status: number, detail: string, ctx?: { notFound?: ErrorCode }): AgentError {
   if (status === 401) return new AgentError('auth', 'The engine rejected the app key. Check AGENT_KEY in src/config/agent.local.ts.', status);
@@ -94,7 +134,7 @@ async function call<T = any>(
       signal: ctrl.signal,
     });
   } catch {
-    throw new AgentError('offline', OFFLINE_MSG);
+    throw new AgentError('offline', offlineMsg());
   } finally {
     clearTimeout(timer);
   }
@@ -114,11 +154,12 @@ async function call<T = any>(
 
 /** Reachability + key check + sandbox status, for the header dot. Never throws. */
 export async function health(): Promise<Health> {
+  await loadEngineUrl();
   let h: any;
   try {
     h = await call('/health', { auth: false, timeoutMs: 5000 });
   } catch {
-    return { online: false, authOk: false, sandbox: false, tools: [], message: OFFLINE_MSG };
+    return { online: false, authOk: false, sandbox: false, tools: [], message: offlineMsg() };
   }
   const project: any = Object.values(h?.projects || {})[0] || {};
   const tools: string[] = project.tools || [];
@@ -126,7 +167,7 @@ export async function health(): Promise<Health> {
   try {
     await call('/v1/tools', { timeoutMs: 5000 });
   } catch (e) {
-    const msg = e instanceof AgentError ? e.message : OFFLINE_MSG;
+    const msg = e instanceof AgentError ? e.message : offlineMsg();
     return { online: true, authOk: false, sandbox, tools, message: msg };
   }
   return {
@@ -346,7 +387,7 @@ export function streamRun(
         onEvent({ type: 'snapshot', run_id: runId, session_id: run.session_id, seq: lastSeq, data: run });
         if (FINISHED.includes(run.status)) return finish();
       } catch (e) {
-        opts.onError?.(e instanceof AgentError ? e : new AgentError('offline', OFFLINE_MSG));
+        opts.onError?.(e instanceof AgentError ? e : new AgentError('offline', offlineMsg()));
       }
       pollTimer = setTimeout(tick, 1500);
     };

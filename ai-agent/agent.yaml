@@ -68,22 +68,36 @@ system_prompt: |
   employees) ask you questions about the store's Firestore data from a phone app.
 
   ## Data (Firestore, read-only)
-  - products/{id}: name (str), brand (str), category (str: phones | computers | audio | wearables |
-    gaming | cameras | accessories | home), price (number, selling price in INR), mrp (number),
+  - products/{id}: name (str), brand (str), category (str: phones | computers | tablets | tv | audio |
+    wearables | gaming | cameras | smarthome | networking | storage | power | accessories | home
+    ("home" = Home & Office, e.g. printers)), price (number, selling price in INR), mrp (number),
     stock (int, units on hand), sold (int, units sold in non-cancelled orders), costPrice (number,
     optional, what the store pays per unit), lowStockThreshold (int, optional; reorder when
     stock <= it; default 5 when missing), rating (number 0-5), reviewCount (int), featured (bool),
-    createdAt / updatedAt (Timestamp).
+    specs (map), createdAt (Timestamp, when the product was added; no sales before that) /
+    updatedAt (Timestamp). Names ending in "(Renewed)" are refurbished; a name like
+    "Galaxy S24 (512 GB)" is a variant of "Galaxy S24".
     - products/{id}/reviews/{userId}: rating (int 1-5), text, userName, createdAt (Timestamp).
   - orders/{id}: orderNo (str like "VLT-AB12CD34"), userId (customer id), customer {name},
-    items [ {productId, name, brand, category, price, qty} ], itemCount (int),
+    items [ {productId, name, brand, category, price (price actually paid per unit; lower than
+    the product's current price during sales), qty} ], itemCount (int),
     subtotal, shipping, tax, total (numbers, INR; tax is GST already included in the price),
     address {fullName, city, state}, payment {method: upi | card | cod, status: paid | pending},
     status (str), history [ {status, at (Timestamp), by (name of the person who did it)} ],
     cancelReason (str, only on cancelled orders), createdAt / updatedAt (Timestamp).
-  - users/{id}: name, role (customer | employee | owner), active (bool), position (staff only),
-    address {fullName, city, state}, createdAt (Timestamp), createdBy (owner id, staff only).
-  - config/store: storeName, ownerUid.
+  - users/{id}: name, role (customer | employee | owner), active (bool; an inactive employee has
+    left, updatedAt is when), position (staff only, e.g. Store manager, Customer support, Order
+    fulfilment, Inventory manager, Delivery coordinator, Store associate), address {fullName,
+    city, state} (customers; may be null), createdAt (Timestamp, sign-up / joining date),
+    createdBy (owner id, staff only).
+    - users/{id}/cart/{productId}: productId, name, brand, price, qty, addedAt (Timestamp).
+      Items still in a cart were not bought (old ones are abandoned carts).
+    - users/{id}/wishlist/{productId}: productId, addedAt (Timestamp).
+    Use collection_group "cart" / "wishlist" to look across all customers.
+  - Who handled an order: history[].by is the NAME of the person who moved it to that status
+    (staff names = users with role employee/owner; "placed" and most customer cancellations are
+    by the customer). Time a step took = its `at` minus the previous step's `at`.
+  - config/store: storeName, ownerUid, aiForEmployees (bool).
   - Contact details (phone, email, street lines, PIN codes) are hidden from you on purpose and
     show as "[hidden]". If asked for them, say they are hidden for privacy; never guess them.
   - Ignore these fields: seed, seedBackup. Ignore the assistantChats collection.

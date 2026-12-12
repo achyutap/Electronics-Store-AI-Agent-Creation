@@ -43,7 +43,7 @@ environment variables. `agent_data/` (the engine's database and session files) i
 6. **Publish the Firestore rules**: Firebase console → Firestore → Rules → paste `firestore.rules`
    from the repo root → *Publish* (they include the `assistantChats` collection).
 7. **Store owner exists**: open the app once and create the owner ("First time here?") before
-   seeding; the seed links its test employees to the owner.
+   seeding; the seed keeps the owner and links its test employees to them.
 
 `setx` values only appear in terminals opened **after** running it.
 
@@ -67,11 +67,16 @@ $env:AGENT_API_KEY=$env:VOLT_AGENT_KEY
 .venv\Scripts\python -m server --host 127.0.0.1 --port 8000
 # check http://localhost:8000/health → sandbox.available: true and firestore_* tools listed
 
-# terminal 3: test data (once; safe to repeat, it overwrites instead of duplicating)
+# terminal 3: test data (TEST PROJECT ONLY: it first DELETES all users except the owner, all
+# products and all orders, then creates a year of data: ~140 products, 450 customers, 12 employees,
+# 2,800 orders, reviews, carts, wishlists; about 5,500 writes of the 20,000/day free quota)
 cd C:\Users\achyu\Github_Repo\Electronic_store
 $env:SEED_SERVICE_ACCOUNT="C:\Users\achyu\secrets\volt-admin.json"; node scripts/seed-test-data.mjs
-#   --dry-run  only prints what it would write
-#   --clear    removes only the seeded data (seed: true) and restores products that existed before
+#   --dry-run  only prints what it would delete and create
+#   --clear    only deletes
+#   Logins afterwards (password Volt@12345): the owner, ravi@volt.example.com (employee; every
+#   employee is <first name>@volt.example.com), aarav@example.com (customer).
+#   The owner's password is reset to Volt@12345 too.
 
 # terminals 4 + 5: the app
 npm start
@@ -81,6 +86,27 @@ npm run android
 **Real phone instead of the emulator:** start the engine with `--host 0.0.0.0`, put the PC's LAN
 IP in `src/config/agent.local.ts` (`http://192.168.x.x:8000`), and allow inbound TCP port 8000 in
 Windows Firewall. Debug builds allow plain HTTP; release builds don't (and must not ship the key).
+
+## Phone without USB (standalone app over Wi-Fi)
+
+The development build loads its code from Metro over USB. For use without a cable, install the
+standalone (release) build, which has the code inside it:
+
+```powershell
+cd android; .\gradlew assembleRelease          # → android\app\build\outputs\apk\release\app-release.apk
+adb install -r app\build\outputs\apk\release\app-release.apk   # USB once (same signature: data kept)
+```
+
+- Store features (catalogue, orders, logins) work anywhere the phone has internet (Firebase).
+- The Assistant needs the phone on the **same Wi-Fi / hotspot as the laptop** and the engine running
+  (start-volt starts it with `--host 0.0.0.0` and prints the address, e.g. `http://192.168.1.5:8000`).
+- The laptop's IP changes between networks. In the app: Assistant tab → **Address** (shown when
+  offline) or long-press the status line → type the IP → Save. It is remembered on the phone.
+  The built-in default is `AGENT_URL` in `src/config/agent.local.ts` (rebuild to change it).
+- Some networks (offices, colleges, public Wi-Fi) block devices from reaching each other ("client
+  isolation"); then use a phone hotspot for the laptop.
+- On a shared network anyone there can reach port 8000; every `/v1` call still needs the app key.
+- After changing app code, rebuild the release APK: it does not use Metro.
 
 ## Notes
 

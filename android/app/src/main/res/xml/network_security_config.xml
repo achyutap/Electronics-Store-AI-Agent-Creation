@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Plain HTTP is allowed because the Assistant talks to the AI engine on the PC over the local Wi-Fi
+  (http://<PC IP>:8000, address changeable in the app) and debug builds load JS from Metro.
+  Firebase traffic is HTTPS regardless. For a public release, serve the engine over HTTPS and
+  set cleartextTrafficPermitted to false.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

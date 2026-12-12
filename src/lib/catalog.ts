@@ -7,10 +7,16 @@ export const img = (id, w = 900) =>
 export const CATEGORIES = [
   { key: 'phones', label: 'Phones', icon: 'smartphone' },
   { key: 'computers', label: 'Computers', icon: 'monitor' },
+  { key: 'tablets', label: 'Tablets', icon: 'tablet' },
+  { key: 'tv', label: 'TVs', icon: 'tv' },
   { key: 'audio', label: 'Audio', icon: 'headphones' },
   { key: 'wearables', label: 'Wearables', icon: 'watch' },
   { key: 'gaming', label: 'Gaming', icon: 'play-circle' },
   { key: 'cameras', label: 'Cameras', icon: 'camera' },
+  { key: 'smarthome', label: 'Smart Home', icon: 'speaker' },
+  { key: 'networking', label: 'Networking', icon: 'wifi' },
+  { key: 'storage', label: 'Storage', icon: 'hard-drive' },
+  { key: 'power', label: 'Power', icon: 'battery-charging' },
   { key: 'accessories', label: 'Accessories', icon: 'mouse-pointer' },
   { key: 'home', label: 'Home & Office', icon: 'home' },
 ];
@@ -181,7 +187,7 @@ export const DEMO_PRODUCTS = [
   P({
     name: 'iPad Air 11"',
     brand: 'Apple',
-    category: 'computers',
+    category: 'tablets',
     price: 59900,
     mrp: 64900,
     stock: 15,
@@ -509,7 +515,7 @@ export const DEMO_PRODUCTS = [
   P({
     name: 'Bravia 55" 4K Google TV',
     brand: 'Sony',
-    category: 'home',
+    category: 'tv',
     price: 57990,
     mrp: 99900,
     stock: 7,
@@ -523,7 +529,7 @@ export const DEMO_PRODUCTS = [
   P({
     name: 'Nest Smart Home Bundle',
     brand: 'Google',
-    category: 'home',
+    category: 'smarthome',
     price: 6999,
     mrp: 9999,
     stock: 20,

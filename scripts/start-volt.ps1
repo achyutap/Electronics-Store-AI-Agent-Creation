@@ -48,7 +48,7 @@ function Test-Port($port) { [bool](Get-NetTCPConnection -LocalPort $port -State 
 function Stop-Volt {
   Remove-Item $GenFile -ErrorAction SilentlyContinue        # tells old tabs this stop is on purpose
   $patterns = [ordered]@{
-    'AI engine' = 'AI-agent-engine.*-m server|-m server --host 127\.0\.0\.1 --port 8000'
+    'AI engine' = 'AI-agent-engine.*-m server|-m server --host (127\.0\.0\.1|0\.0\.0\.0) --port 8000'
     'Email'     = 'aiosmtpd'
     '9router'   = '9router'
     'Metro'     = 'Electronic_store.*react-native.*start'
@@ -113,7 +113,8 @@ Say "`n=== Starting services (one tab each) ===" Cyan
 Start-Tab '9router' $Repo "node '$Router' --no-browser --skip-update --host 127.0.0.1"
 if (Wait-Url 'http://127.0.0.1:20128/v1/models' 60) { Ok "9router   http://127.0.0.1:20128/dashboard" } else { Warn "9router did not start: the engine will use Gemini directly" }
 Start-Tab 'Email' $Engine "& '$Py' -m aiosmtpd -n -l localhost:1025"
-Start-Tab 'Engine' $Engine "& '$Py' -m server --host 127.0.0.1 --port 8000"
+# 0.0.0.0 = reachable from the phone over Wi-Fi (no USB needed). /v1 calls still need the app key.
+Start-Tab 'Engine' $Engine "& '$Py' -m server --host 0.0.0.0 --port 8000"
 Start-Tab 'Metro' $Repo "node '$Repo\node_modules\react-native\cli.js' start"
 
 $h = Wait-Url 'http://127.0.0.1:8000/health' 90
@@ -125,10 +126,23 @@ $end = (Get-Date).AddSeconds(20); while (-not (Test-Port 1025) -and (Get-Date) -
 if (Test-Port 1025) { Ok "Email     localhost:1025 (sent emails appear in the Email tab)" } else { Bad "Email server did not start: see the Email tab" }
 if (Wait-Url 'http://127.0.0.1:8081/status' 90) { Ok "Metro     http://127.0.0.1:8081" } else { Bad "Metro did not start: see the Metro tab" }
 
-Say "`n=== Phone / emulator ===" Cyan
+# The address the phone uses over Wi-Fi (the app's default is in src/config/agent.local.ts;
+# it can be changed in the app: Assistant tab -> long-press the status line).
+$wifiIp = (Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue |
+  Where-Object { $_.InterfaceAlias -match 'Wi-?Fi|WLAN' -and $_.IPAddress -notlike '169.254*' } | Select-Object -First 1).IPAddress
+if ($wifiIp) {
+  Ok "Phone over Wi-Fi: Assistant address http://${wifiIp}:8000 (phone on the same Wi-Fi/hotspot, no USB needed)"
+  $local = Join-Path $Repo 'src\config\agent.local.ts'
+  if ((Test-Path $local) -and -not (Select-String -Path $local -Pattern ([regex]::Escape("${wifiIp}:8000")) -Quiet)) {
+    Warn "the app's default address differs: in the app, Assistant tab -> long-press the status line -> ${wifiIp}"
+  }
+} else { Warn "no Wi-Fi address found: connect the laptop to the same Wi-Fi/hotspot as the phone" }
+
+Say "`n=== Phone over USB (only for development builds) ===" Cyan
 $devices = (& adb devices 2>$null) | Select-String -Pattern '\tdevice$'
 if (-not $devices) {
-  Warn "no phone or emulator connected. Plug in the phone (USB debugging on), then press R here."
+  Say "  no phone on USB: fine for the installed standalone app (it uses Wi-Fi). For development, plug in and press R."
+
 } else {
   & adb reverse tcp:8000 tcp:8000 | Out-Null
   & adb reverse tcp:8081 tcp:8081 | Out-Null

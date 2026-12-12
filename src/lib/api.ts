@@ -10,6 +10,7 @@ import {
   doc,
   getDoc,
   getDocs,
+  getCountFromServer,
   setDoc,
   updateDoc,
   deleteDoc,
@@ -154,8 +155,9 @@ export const subscribeEmployees = (cb, onErr) =>
   );
 
 export async function countCustomers() {
-  const s = await getDocs(query(collection(db, 'users'), where('role', '==', 'customer')));
-  return s.size;
+  // Server-side count: 1 read per 1000 customers instead of reading every customer document.
+  const s = await getCountFromServer(query(collection(db, 'users'), where('role', '==', 'customer')));
+  return s.data().count;
 }
 
 export const updateMyProfile = (uid, data) =>

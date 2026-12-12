@@ -50,6 +50,12 @@ environment variables. `agent_data/` (the engine's database and session files) i
 ## Every time
 
 ```powershell
+# terminal 0: 9router (local AI router; the engine uses its "volt-assistant" combo)
+9router --no-browser --host 127.0.0.1
+#   dashboard: http://127.0.0.1:20128/dashboard  (Combos -> volt-assistant to change models/order)
+#   the engine reads the router key from NINEROUTER_API_KEY (set once with setx)
+#   if 9router isn't running the engine falls back to gemini-flash-lite-latest with GEMINI_API_KEY
+
 # terminal 1: fake email server (emails are printed here, not sent)
 cd C:\Users\achyu\Github_Repo\AI-agent-engine
 .venv\Scripts\python -m aiosmtpd -n -l localhost:1025
@@ -77,6 +83,16 @@ IP in `src/config/agent.local.ts` (`http://192.168.x.x:8000`), and allow inbound
 Windows Firewall. Debug builds allow plain HTTP; release builds don't (and must not ship the key).
 
 ## Notes
+
+- **Models / free limits:** free tiers allow only a few requests per minute and per day *per model*,
+  and one question uses several requests. The `volt-assistant` combo in 9router chains models that
+  were tested with this engine on the seeded data (count, chart, top-5, email approval); when one
+  runs out, 9router moves to the next. Only add a model to the combo after testing it the same way:
+  some models call the tools but return wrong numbers (e.g. gemini-3.1-flash-lite-preview).
+  Groq's free tier (8,000 tokens/minute) is too small for multi-step questions; it's the last resort.
+- **Run only one engine at a time on a PC:** on startup the engine removes *every* sandbox container
+  (label `agent-engine.sandbox=1`), including those of another running engine, whose charts then
+  fail with `BrokenPipeError`.
 
 - **Quota:** the Spark plan allows 50,000 document reads per day. `max_docs: 5000` caps a single
   query; the AI is told to prefer aggregate queries (count/sum), which are cheap.

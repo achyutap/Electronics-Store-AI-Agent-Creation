@@ -2,6 +2,8 @@
   "name": "volt-electronics",
   "version": "0.0.1",
   "private": true,
+  "author": "Achyuta Pataki (https://github.com/achyutap)",
+  "license": "MIT",
   "scripts": {
     "android": "react-native run-android",
     "ios": "react-native run-ios",

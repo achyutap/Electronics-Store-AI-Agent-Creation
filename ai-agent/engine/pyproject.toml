@@ -1,0 +1,33 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "agent-engine"
+version = "0.1.0"
+description = "Plug-in AI agent engine: an LLM picks tools, the engine runs them safely, loops until done."
+requires-python = ">=3.11"
+authors = [{ name = "Achyuta Pataki" }]
+dependencies = [
+  "litellm>=1.50",
+  "pydantic>=2.6",
+  "pyyaml>=6",
+  "httpx>=0.27",
+]
+
+[project.optional-dependencies]
+firestore = ["google-cloud-firestore>=2.16"]
+server = ["fastapi>=0.110", "uvicorn>=0.29"]
+all = ["google-cloud-firestore>=2.16", "fastapi>=0.110", "uvicorn>=0.29"]
+dev = ["pytest>=8", "pytest-asyncio>=0.23", "aiosmtpd>=1.4"]
+
+[tool.setuptools.packages.find]
+include = ["agent_engine*", "server*"]
+
+[tool.setuptools.package-data]
+agent_engine = ["sandbox/Dockerfile"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]

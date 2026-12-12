@@ -1,7 +1,7 @@
 # Volt Assistant: running the AI Agent Engine for this app
 
 The **Assistant** tab (owner, and employees if the owner allows it) sends questions to the
-[AI Agent Engine](../../AI-agent-engine) running on your PC. The engine lets an AI model query
+[AI Agent Engine](engine/) (included in this repo under `ai-agent/engine/`) running on your PC. The engine lets an AI model query
 Firestore (read-only), run Python in a Docker sandbox for charts and CSVs, and send emails
 (only after you approve them in the app). It streams its progress to the app.
 
@@ -11,12 +11,19 @@ Phone / emulator ──HTTP──▶ engine (python -m server, port 8000) ──
                                          └──▶ SMTP (fake server on :1025 while testing)
 ```
 
-This folder holds only config: [`agent.yaml`](agent.yaml) (models, tools, masked fields and a
-description of the store's data for the AI). It contains **no secrets**: keys come from
+This folder holds the engine's source code in [`engine/`](engine/) and the store's config in
+[`agent.yaml`](agent.yaml) (models, tools, masked fields and a description of the store's data for the AI).
+The engine is a general-purpose Python service; `agent.yaml` is what turns it into the Volt assistant. It contains **no secrets**: keys come from
 environment variables. `agent_data/` (the engine's database and session files) is gitignored.
 
 ## One-time setup
 
+0. **Install the engine** (Python 3.11+), from the repo root:
+   ```powershell
+   cd ai-agent\engine
+   python -m venv .venv
+   .venv\Scripts\pip install -e ".[all]"
+   ```
 1. **AI keys** (free tiers work for testing; use fake data with free tiers):
    ```powershell
    setx GEMINI_API_KEY "…"     # primary model gemini-3.5-flash      (https://aistudio.google.com)
@@ -24,16 +31,16 @@ environment variables. `agent_data/` (the engine's database and session files) i
    ```
 2. **Read-only service account for the engine**: Google Cloud console → IAM & Admin → Service
    accounts → *Create* → role **Cloud Datastore Viewer** → Keys → *Add key* → JSON. Save it
-   **outside every repo**, e.g. `C:\Users\achyu\secrets\volt-agent-readonly.json`, then:
+   **outside every repo**, e.g. `$HOME\secrets\volt-agent-readonly.json`, then:
    ```powershell
-   setx VOLT_AGENT_SA "C:\Users\achyu\secrets\volt-agent-readonly.json"
+   setx VOLT_AGENT_SA "$HOME\secrets\volt-agent-readonly.json"
    ```
    (While testing you may point `VOLT_AGENT_SA` at the admin key below; the engine still can't
    write because `firestore_write` is disabled in `agent.yaml`. Switch to the read-only key for
    anything beyond testing.)
 3. **Seeding key** (write access, only for `scripts/seed-test-data.mjs`): Firebase console →
    Project settings → Service accounts → *Generate new private key* → save as
-   `C:\Users\achyu\secrets\volt-admin.json`. **Delete this key in the console when testing is done.**
+   `$HOME\secrets\volt-admin.json`. **Delete this key in the console when testing is done.**
 4. **Engine API key** for local testing: a long random string in `VOLT_AGENT_KEY`, and the same value
    in the app's `src/config/agent.local.ts` (gitignored; copy `src/config/agent.example.ts`):
    ```powershell
@@ -57,12 +64,12 @@ environment variables. `agent_data/` (the engine's database and session files) i
 #   if 9router isn't running the engine falls back to gemini-flash-lite-latest with GEMINI_API_KEY
 
 # terminal 1: fake email server (emails are printed here, not sent)
-cd C:\Users\achyu\Github_Repo\AI-agent-engine
+cd ai-agent\engine
 .venv\Scripts\python -m aiosmtpd -n -l localhost:1025
 
 # terminal 2: the engine
-cd C:\Users\achyu\Github_Repo\AI-agent-engine
-$env:AGENT_CONFIG="C:\Users\achyu\Github_Repo\Electronic_store\ai-agent\agent.yaml"
+cd ai-agent\engine
+$env:AGENT_CONFIG=(Resolve-Path ..\agent.yaml).Path
 $env:AGENT_API_KEY=$env:VOLT_AGENT_KEY
 .venv\Scripts\python -m server --host 127.0.0.1 --port 8000
 # check http://localhost:8000/health → sandbox.available: true and firestore_* tools listed
@@ -70,8 +77,8 @@ $env:AGENT_API_KEY=$env:VOLT_AGENT_KEY
 # terminal 3: test data (TEST PROJECT ONLY: it first DELETES all users except the owner, all
 # products and all orders, then creates a year of data: ~140 products, 450 customers, 12 employees,
 # 2,800 orders, reviews, carts, wishlists; about 5,500 writes of the 20,000/day free quota)
-cd C:\Users\achyu\Github_Repo\Electronic_store
-$env:SEED_SERVICE_ACCOUNT="C:\Users\achyu\secrets\volt-admin.json"; node scripts/seed-test-data.mjs
+cd <this repo>
+$env:SEED_SERVICE_ACCOUNT="$HOME\secrets\volt-admin.json"; node scripts/seed-test-data.mjs
 #   --dry-run  only prints what it would delete and create
 #   --clear    only deletes
 #   Logins afterwards (password Volt@12345): the owner, ravi@volt.example.com (employee; every

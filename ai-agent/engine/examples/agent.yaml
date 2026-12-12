@@ -1,0 +1,53 @@
+# Example project config: an electronics-store data assistant.
+# ${VAR} and ${VAR:-default} are read from environment variables.
+
+name: store-demo
+
+# Fallback chain: tried top to bottom. Model names change over time:
+# check your provider's current model list (https://docs.litellm.ai/docs/providers).
+models:
+  - model: groq/llama-3.3-70b-versatile
+    api_key_env: GROQ_API_KEY
+  - model: gemini/gemini-2.5-flash
+    api_key_env: GEMINI_API_KEY
+
+system_prompt: |
+  You help the staff of an electronics store analyse their Firestore data.
+  Prices are in INR. Keep answers short and give exact numbers.
+
+data_dir: ../agent_data            # SQLite + session workspaces (relative to this file)
+
+limits:
+  max_steps: 15
+  on_max_steps: ask                # ask | summarize
+  interaction_timeout: 600         # seconds to wait for approve/continue answers
+
+session:
+  idle_timeout_minutes: 30
+  keep_turns: 4
+
+tools:
+  send_email: { requires_approval: true }
+  run_python: { timeout: 120, soft_timeout: 45 }
+  firestore_write: false           # read-only project
+  # firestore_write: { enabled: true, options: { allowed_ops: [update], allowed_collections: [products] } }
+
+masked_fields:
+  - users.phone                    # never sent to the AI
+
+firestore:
+  enabled: true
+  project_id: demo-agent-engine
+  emulator_host: ${FIRESTORE_EMULATOR_HOST:-localhost:8080}   # remove for a real project
+  # credentials_path: ./service-account.json                  # real project
+
+email:
+  enabled: true
+  smtp_host: localhost             # dev: python -m aiosmtpd -n -l localhost:1025
+  smtp_port: 1025
+  starttls: false
+  from_addr: agent@example.com
+
+sandbox:
+  enabled: true
+  pool_size: 2

@@ -1,8 +1,27 @@
-# Volt — Electronics Store (React Native + Firebase)
+# Volt: Electronics Store App with an AI Data Assistant
 
-A full e-commerce app for an electronics shop, built with **React Native CLI** (no Expo), **TypeScript**,
-**React Navigation**, and **React Native Firebase** (Authentication and Cloud Firestore). It has three kinds of user (customer, employee
-and owner) and three colour themes. Each theme has a light and a dark mode.
+**Volt** is a complete e-commerce app for an electronics shop: a customer storefront, a staff back office and an
+**AI assistant** that answers questions about the store's live data in plain language.
+
+Built with **React Native CLI** (no Expo), **TypeScript**, **React Navigation** and **React Native Firebase**
+(Authentication + Cloud Firestore). The assistant runs on a self-hosted Python **AI Agent Engine**
+(included in [`ai-agent/engine`](ai-agent/engine)) that lets an AI model query Firestore read-only, draw charts in a
+sandbox and send emails, but only after a person approves them.
+
+> *"What were last month's sales by category? Chart it and email it to the owner."* The assistant queries the
+> orders, builds the chart, shows its steps live on the phone and asks before sending the email.
+
+It has three kinds of user (customer, employee and owner) and three colour themes, each with a light and a dark mode.
+
+```
+ Customer / Staff app (React Native)  ──▶  Firebase Auth + Cloud Firestore
+          │
+          └── Assistant tab ──HTTP──▶  AI Agent Engine (Python, ai-agent/engine)
+                                         ├─▶ AI model (Gemini / Groq via 9router, with fallbacks)
+                                         ├─▶ Firestore (read-only service account, contact details masked)
+                                         ├─▶ Docker sandbox (pandas / matplotlib charts, CSV files)
+                                         └─▶ Email (sent only after approval in the app)
+```
 
 ---
 
@@ -31,6 +50,16 @@ and owner) and three colour themes. Each theme has a light and a dark mode.
 - Delete products
 - One tap loads the **36-product demo catalogue** with real photos
 
+### AI Assistant (owner, and employees if the owner allows it)
+- Ask questions about products, orders, customers, staff, carts and reviews in everyday language
+- Live progress: status lines, an expandable list of steps and partial results while the AI works
+- Charts (PNG) and CSV files made in a locked-down Python sandbox, viewable and shareable from the app
+- Emails (for example a report to the owner) are sent **only after you tap Approve**
+- Long tasks pause at a step limit with **Continue / Stop and summarise**
+- Chat history saved in Firestore; the owner can switch the assistant on or off for employees
+- Privacy: phone numbers, emails, street addresses and PIN codes are masked before the AI sees any data
+- The engine address can be changed in the app, so a phone on the same Wi-Fi can reach the laptop
+
 ### UI
 - Three palettes: **Monochrome**, **Satin Slate** and **Sandstone**, each in Light, Dark or Auto (follows the system). The choice is saved on the device.
 - System font, Lucide icons, hairline borders, a custom tab bar and toasts
@@ -45,7 +74,10 @@ and owner) and three colour themes. Each theme has a light and a dark mode.
 | Backend | `@react-native-firebase/app`, `/auth`, `/firestore` (configured by `google-services.json`) |
 | Icons | `lucide-react-native` + `react-native-svg` |
 | Images | Photos hot-linked from Unsplash for the demo |
-| Storage | AsyncStorage (keeps the login and theme choice) |
+| Storage | AsyncStorage (keeps the login, theme and engine address) |
+| AI engine | Python 3.11+, FastAPI server with live event streaming, LiteLLM (any AI provider), Docker sandbox |
+| AI models | Free tiers of Gemini and Groq, chained through the local 9router with fallbacks |
+| Testing | Jest (app), pytest (engine) |
 
 ---
 
@@ -85,6 +117,18 @@ npm run android      # terminal 2 – builds and installs the app on the emulato
 5. Sign in as the employee (or the owner). The order appears straight away under **Orders → Placed**. Move it through each status.
 6. Sign back in as the customer. Under **Orders** the timeline shows each step.
 
+### 5. (Optional) Turn on the AI Assistant
+The assistant needs the AI engine running on your PC, free AI API keys, a read-only Firestore service account and
+Docker Desktop. Full steps are in **[`ai-agent/README.md`](ai-agent/README.md)**. In short:
+```powershell
+cd ai-agent\engine; python -m venv .venv; .venv\Scripts\pip install -e ".[all]"; cd ..\..
+copy src\config\agent.example.ts src\config\agent.local.ts   # npm install also does this
+# set GEMINI_API_KEY, VOLT_AGENT_SA and VOLT_AGENT_KEY (see ai-agent/README.md), then:
+.\start-volt.cmd      # starts 9router, the fake mail server, the engine and Metro in one window
+```
+To fill a **test** project with a year of realistic data (~140 products, 450 customers, 2,800 orders) use
+`node scripts/seed-test-data.mjs` (it deletes existing data first; read the README before running it).
+
 ---
 
 ## Database design (Firestore)
@@ -107,6 +151,8 @@ orders/{orderId}                 { orderNo, userId, customer{name,email,phone}, 
                                    name, brand, image, price, qty}], itemCount, subtotal, shipping,
                                    tax, total, address{}, payment{method, status}, status,
                                    history[{status, at, by}], cancelReason?, createdAt, updatedAt }
+
+assistantChats/{chatId}          saved Assistant conversations (text of each turn, owner/employee id)
 ```
 
 Design notes
@@ -114,7 +160,8 @@ Design notes
 - **The cart lives in Firestore** under the user, so it follows the user across devices. The app always shows the live product price and stock.
 - **Stock is updated in transactions** when an order is placed or cancelled, so two buyers can't both get the last unit.
 - **Employee accounts** are created on a second Firebase app instance, so the owner isn't signed out. See `createUserOnSecondaryApp` in `src/lib/firebase.ts`.
-- No composite indexes are needed. Customer order lists are sorted on the device.
+- The store screens need no composite indexes (customer order lists are sorted on the device). The indexes in
+  `firestore.indexes.json` are for the Assistant's queries; deploy them with `firebase deploy --only firestore:indexes`.
 
 ### Who can do what (enforced by `firestore.rules`)
 | Action | Customer | Employee | Owner |
@@ -137,21 +184,29 @@ App.tsx                     providers + NavigationContainer
 index.js                    registers the app
 android/                    native Android project (google-services.json goes in android/app/)
 src/
-  navigation/
-    RootNavigator.tsx       stacks and tabs, chosen by who is signed in (customer / staff / logged out)
-    router.tsx              small path-based helper (router.push('/product/id'), etc.)
+  navigation/               stacks and tabs chosen by who is signed in; small path-based router
   screens/
     auth/                   login, register, forgot, owner-setup
     customer/               tabs: home, shop, cart, orders
-    staff/                  tabs: dashboard, orders, inventory, team (owner only)
-    product/ProductDetail   product details + reviews
-    order/OrderDetail       order tracking / staff order actions
-    checkout, order-success, wishlist, edit-profile, product-form, new-employee, appearance
+    staff/                  tabs: dashboard, orders, inventory, team (owner only), assistant
+    product/, order/        product details + reviews, order tracking / staff order actions
+    assistant-history, checkout, order-success, wishlist, edit-profile, product-form, new-employee, appearance
   components/               UI kit (ui.tsx), ProductCard, OrderCard, BarChart, TabBar, Icon, Img…
+    assistant/              chat turn, steps list, approval/question cards, files view
   context/                  Auth, Theme, Store (products/cart/wishlist), Toast, StaffData
-  lib/                      firebase.ts, api.ts (all Firestore calls), catalog.ts (seed data), format.ts
+  hooks/useAgentRun.ts      runs one Assistant question and follows its live events
+  lib/                      firebase.ts, api.ts (Firestore calls), agent.ts (engine client),
+                            assistantChats.ts, catalog.ts (demo data), format.ts
+  config/                   agent.example.ts (committed) → agent.local.ts (yours, gitignored)
   theme/palettes.ts         the three palettes × light/dark
-firestore.rules
+ai-agent/
+  agent.yaml                the Assistant's config: models, tools, masked fields, description of the data
+  README.md                 how to set up and run the Assistant
+  engine/                   the AI Agent Engine (Python): agent loop, tools, Firestore connector,
+                            Docker sandbox, HTTP server, tests and docs
+scripts/                    seed-test-data, seed-catalog, start-volt (one-click start/stop)
+__tests__/                  Jest tests
+firestore.rules, firestore.indexes.json
 ```
 
 ## Optional: run with no cloud project (Firebase Emulator)
@@ -172,3 +227,20 @@ A `google-services.json` file is still needed for the build. Any project's file 
 - Payments are simulated on purpose. No payment gateway is connected.
 - Product photos are hot-linked from Unsplash and are only meant for this demo.
 - Product images are added as URLs. Firebase Storage uploads are not included, so the app works on the free Spark plan.
+
+## Security and secrets
+No keys are stored in this repository. Everything secret stays on your machine:
+- `android/app/google-services.json` (Firebase app config), `src/config/agent.local.ts` (engine URL + key) and any
+  service-account JSON files are gitignored.
+- AI and engine keys are read from environment variables (`GEMINI_API_KEY`, `NINEROUTER_API_KEY`,
+  `VOLT_AGENT_KEY`, `VOLT_AGENT_SA`); `ai-agent/agent.yaml` only names them.
+- The engine reads Firestore with a **read-only** service account and never writes (`firestore_write: false`).
+- The engine key inside the app is for local testing only. Before a public release the engine should verify the
+  user's Firebase ID token instead, and serve over HTTPS.
+- The seed script's test password (`Volt@12345`) is for test projects only. Change it on any account you keep.
+
+## Author
+**Achyuta Pataki** ([@achyutap](https://github.com/achyutap))
+
+## License
+[MIT](LICENSE) © 2026 Achyuta Pataki

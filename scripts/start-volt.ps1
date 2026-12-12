@@ -15,7 +15,8 @@ param([switch]$Build, [switch]$Stop, [switch]$InTerminal)
 
 $ErrorActionPreference = 'Continue'
 $Repo    = Split-Path -Parent $PSScriptRoot
-$Engine  = Join-Path (Split-Path -Parent $Repo) 'AI-agent-engine'
+$Engine  = Join-Path $Repo 'ai-agent\engine'   # engine copy inside this repo
+if (-not (Test-Path (Join-Path $Engine '.venv'))) { $Engine = Join-Path (Split-Path -Parent $Repo) 'AI-agent-engine' }  # older setup: engine next to the repo
 $Py      = Join-Path $Engine '.venv\Scripts\python.exe'
 $Config  = Join-Path $Repo 'ai-agent\agent.yaml'
 $Router  = Join-Path $env:APPDATA 'npm\node_modules\9router\cli.js'

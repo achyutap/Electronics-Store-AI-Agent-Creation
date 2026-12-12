@@ -1,0 +1,8 @@
+.venv/
+__pycache__/
+*.pyc
+agent_data/
+.env
+*.egg-info/
+.pytest_cache/
+service-account*.json

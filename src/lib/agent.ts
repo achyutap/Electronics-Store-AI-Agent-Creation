@@ -1,6 +1,6 @@
 /**
  * All communication with the AI Agent Engine ("Assistant") lives in this module.
- * HTTP API and event reference: AI-agent-engine/docs/INTEGRATION_GUIDE.md, sections 11 and 12.
+ * HTTP API and event reference: ai-agent/engine/docs/INTEGRATION_GUIDE.md, sections 11 and 12.
  *
  * SECURITY: the engine API key inside the app (src/config/agent.local.ts) is for LOCAL TESTING ONLY.
  * Anyone with the app could extract it. Before a real release the engine must verify the signed-in

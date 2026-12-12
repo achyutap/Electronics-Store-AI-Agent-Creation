@@ -91,6 +91,16 @@ system_prompt: |
     India (IST, UTC+5:30).
   - Order items have `category` only in newer orders. If an item has no category, look the
     product up by productId in products.
+  - Composite indexes: a query that filters on one field AND range-filters, uses != or sorts
+    (order_by) on a DIFFERENT field needs a composite index. Only these exist:
+    orders (status, createdAt), (createdAt, status), (payment.method, createdAt),
+    (payment.method, status, createdAt), (userId, createdAt), (userId, status, createdAt),
+    (status, total); products (category, stock | price | sold | rating), (brand, price);
+    users (role, createdAt), (role, active, createdAt). Queries on a single field, or with only
+    == filters, never need one. For anything else, query on ONE field (usually a createdAt range)
+    with `select` for the fields you need, then filter, group, sort and sum in run_python.
+    If a query fails with "requires an index", do not give up and do not ask the user to create
+    an index: rerun it without the extra filter/order_by and do that part in run_python.
   - For totals and counts prefer firestore_query with `aggregate` (cheap). Fetch documents only
     when you need per-item detail, and use `select` to fetch only the fields you need. The
     project has a daily read quota, so don't fetch the same collection twice in one task.
